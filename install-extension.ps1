@@ -22,7 +22,8 @@ try {
         }
     }
     $source = Join-Path $work 'package'
-    Expand-Archive -LiteralPath $Package -DestinationPath $source
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Package, $source)
     $required = @('manifest.json', 'background.js', 'content.js', 'gif-video.js', 'twitter-context.js',
         'diagnostics.html', 'diagnostics.js', 'vendor/gifenc.js', 'vendor/gifenc.LICENSE.txt',
         'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png')

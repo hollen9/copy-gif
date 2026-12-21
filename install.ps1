@@ -18,7 +18,8 @@ try {
         throw 'Package checksum mismatch.'
     }
     $package = Join-Path $work 'package'
-    Expand-Archive -LiteralPath $archive -DestinationPath $package
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $package)
     & (Join-Path $package 'install-windows.ps1') -InstallDirectory $InstallDirectory -Browser $Browser
 } finally {
     $resolved = [IO.Path]::GetFullPath($work)
