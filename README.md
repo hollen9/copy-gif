@@ -1,5 +1,7 @@
 # Copy GIF
 
+[English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
+
 Copy animated GIFs from Chromium browsers to the clipboard, then paste them into
 apps such as Discord or LINE.
 
