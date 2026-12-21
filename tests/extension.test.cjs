@@ -190,21 +190,30 @@ test('video download is bounded even without content length', async () => {
 
 function twitterPage(src = 'https://video.twimg.com/tweet_video/example.mp4') {
   class Element {
-    matches(selector) { return selector === 'video' && this === video; }
-    closest(selector) {
-      return this === outside ? null : player;
+    constructor(tag = 'div', children = []) {
+      this.tag = tag;
+      this.children = children;
+      for (const child of children) child.parentElement = this;
     }
-    querySelector(selector) {
-      if (selector === 'video') return video;
-      return null;
+    matches(selectors) { return selectors.split(',').map(s => s.trim()).includes(this.tag); }
+    querySelectorAll(selector) {
+      if (selector !== 'video') return [];
+      return this.children.flatMap(child => [
+        ...(child instanceof HTMLVideoElement ? [child] : []), ...child.querySelectorAll(selector)
+      ]);
     }
   }
+  class HTMLVideoElement extends Element {
+    constructor(src) { super('video'); this.src = src; }
+  }
   const window = new EventTarget();
-  const video = Object.assign(new Element(), { src });
-  const player = new Element(), overlay = new Element(), outside = new Element();
+  const video = new HTMLVideoElement(src);
+  const overlay = new Element(), outside = new Element();
+  const player = new Element('div', [video, overlay]);
+  const article = new Element('article', [player]);
   let listener;
   const context = vm.createContext({
-    window, Element, URL,
+    window, Element, HTMLVideoElement, URL,
     location: { hostname: 'x.com', href: 'https://x.com/home' },
     document: { addEventListener() {}, querySelectorAll: () => [], documentElement: {} },
     MutationObserver: class { observe() {} },
@@ -277,4 +286,49 @@ test('the context hook runs at document start only on X and Twitter', () => {
     if (script.matches.includes('<all_urls>')) assert.deepEqual(script.js, ['content.js']);
     else assert.deepEqual(script.matches, ['*://*.x.com/*', '*://*.twitter.com/*']);
   }
+});
+
+test('X GIF context works without legacy player test IDs', () => {
+  class Element {
+    constructor(tag, children = []) {
+      this.tag = tag;
+      this.children = children;
+      for (const child of children) child.parentElement = this;
+    }
+    matches(selectors) { return selectors.split(',').map(s => s.trim()).includes(this.tag); }
+    querySelectorAll(selector) {
+      assert.equal(selector, 'video');
+      return this.children.flatMap(child => [
+        ...(child instanceof HTMLVideoElement ? [child] : []), ...child.querySelectorAll(selector)
+      ]);
+    }
+  }
+  class HTMLVideoElement extends Element {
+    constructor(src) { super('video'); this.src = src; }
+  }
+  const listeners = {};
+  const context = vm.createContext({
+    Element, HTMLVideoElement, URL,
+    window: { addEventListener: (name, fn) => { listeners[name] = fn; } }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../twitter-context.js'), 'utf8'), context);
+  const api = vm.runInContext('CopyGifTwitterContext', context);
+  const video = new HTMLVideoElement('https://video.twimg.com/tweet_video/HaCf3HhbkAAkCXS.mp4');
+  const overlay = new Element('div');
+  const player = new Element('div', [video, overlay]);
+  const article = new Element('article', [player]);
+  assert.equal(api.gifAt(video), video);
+  assert.equal(api.gifAt(overlay), video);
+  assert.equal(api.gifAt(article), null);
+  let stopped = false;
+  listeners.contextmenu({ composedPath: () => [overlay], stopImmediatePropagation: () => { stopped = true; } });
+  assert.equal(api.target, overlay);
+  assert.equal(stopped, true);
+  const fake = new HTMLVideoElement('https://video.twimg.com.evil.example/tweet_video/test.mp4');
+  assert.equal(api.gifAt(new Element('div', [fake])), null);
+  const ambiguous = new Element('div', [
+    new HTMLVideoElement('https://video.twimg.com/tweet_video/one.mp4'),
+    new HTMLVideoElement('https://video.twimg.com/tweet_video/two.mp4')
+  ]);
+  assert.equal(api.gifAt(ambiguous), null);
 });

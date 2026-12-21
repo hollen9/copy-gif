@@ -56,9 +56,7 @@ async function getCandidate(directUrl) {
 
 function findTwitterGif(target) {
   if (!isTwitter || !(target instanceof Element)) return null;
-  const player = target.closest('[data-testid="videoComponent"], [data-testid="videoPlayer"]');
-  const video = target.matches('video') ? target : player?.querySelector('video');
-  return CopyGifVideo.twitterUrl(video) ? video : null;
+  return CopyGifTwitterContext.gifAt(target);
 }
 
 function getContextTarget() {
@@ -93,7 +91,8 @@ function addTwitterButtons() {
   }
   for (const video of document.querySelectorAll('video')) {
     if (!CopyGifVideo.twitterUrl(video)) continue;
-    const player = video.closest('[data-testid="videoComponent"], [data-testid="videoPlayer"]');
+    const player = video.parentElement;
+    if (player && getComputedStyle(player).position === 'static') player.style.position = 'relative';
     if (!player || player.querySelector('[data-copy-gif-button]')) continue;
     const button = document.createElement('button');
     button.type = 'button';

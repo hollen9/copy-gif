@@ -2,15 +2,26 @@
 const CopyGifTwitterContext = (() => {
   let target = null;
 
+  function isGifVideo(video) {
+    if (!(video instanceof HTMLVideoElement)) return false;
+    try {
+      const url = new URL(video.currentSrc || video.src);
+      return url.protocol === 'https:' && url.hostname === 'video.twimg.com' &&
+        /^\/tweet_video\/[\w-]+\.mp4$/.test(url.pathname);
+    } catch { return false; }
+  }
+
+  // X may omit its old videoComponent and videoPlayer test IDs.
   function gifAt(element) {
     if (!(element instanceof Element)) return null;
-    const player = element.closest('[data-testid="videoComponent"], [data-testid="videoPlayer"]');
-    const video = element.matches('video') ? element : player?.querySelector('video');
-    try {
-      const url = new URL(video?.currentSrc || video?.src);
-      return url.protocol === 'https:' && url.hostname === 'video.twimg.com' &&
-        /^\/tweet_video\/[\w-]+\.mp4$/.test(url.pathname) ? video : null;
-    } catch { return null; }
+    for (let node = element; node; node = node.parentElement) {
+      if (node.matches('article, body, html, main')) return null;
+      if (isGifVideo(node)) return node;
+      const videos = [...node.querySelectorAll('video')].filter(isGifVideo);
+      if (videos.length === 1) return videos[0];
+      if (videos.length > 1 || node.matches('article')) return null;
+    }
+    return null;
   }
 
   window.addEventListener('contextmenu', event => {
@@ -25,5 +36,5 @@ const CopyGifTwitterContext = (() => {
     }, true);
   }
 
-  return { get target() { return target; } };
+  return { get target() { return target; }, gifAt };
 })();
